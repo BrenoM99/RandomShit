@@ -1,0 +1,254 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Editor de fluxogramas</title>
+<meta name="claude:search" content="Editor visual de fluxogramas em português. Você adiciona formas (início, processo, decisão, entrada e saída, fim), arrasta para onde quiser, escreve dentro delas e liga com setas que também recebem texto, como Sim e Não. Traz dois exemplos prontos e as regras de cada forma.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>
+:root{--bg:#eef1f4;--card:#fff;--ink:#17212b;--mut:#5d6b78;--line:#c9d2d9;--ac:#0f7b8a;--acink:#fff;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#10171d;--card:#1a242d;--ink:#e8edf1;--mut:#9aa8b4;--line:#2c3945;--ac:#3fb6c6;--acink:#08242a}}
+:root[data-theme="dark"]{--bg:#10171d;--card:#1a242d;--ink:#e8edf1;--mut:#9aa8b4;--line:#2c3945;--ac:#3fb6c6;--acink:#08242a}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,sans-serif}
+header,main{max-width:1200px;margin:0 auto;padding:12px 16px}
+h1{margin:0;font-size:1.6rem;letter-spacing:-.02em}
+.mut{color:var(--mut)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px 16px;margin-bottom:12px}
+.bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+button,select{font:inherit}
+button.sm{font-weight:600;padding:6px 12px;border-radius:6px;border:1px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer}
+button.sm.on{background:var(--ac);color:var(--acink);border-color:var(--ac)}
+select{padding:6px;border-radius:6px;border:1px solid var(--line);background:var(--card);color:var(--ink)}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--ac);outline-offset:2px}
+#painel{display:flex;flex-wrap:wrap;gap:10px;align-items:end}
+#painel label{display:flex;flex-direction:column;font-size:.85rem;font-weight:600;gap:3px}
+#painel input[type=text]{font:inherit;padding:6px 8px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink);width:190px}
+#painel .ck{flex-direction:row;align-items:center;gap:6px}
+#wrap{height:560px;overflow:auto;border:1px solid var(--line);border-radius:10px;background:var(--card)}
+#wrap.conn{cursor:crosshair}
+#cv{position:relative;width:1500px;height:900px;background-image:radial-gradient(var(--line) 1px,transparent 1px);background-size:24px 24px}
+#sv{position:absolute;inset:0;width:100%;height:100%;z-index:1;pointer-events:none}
+.hit{stroke:transparent;stroke-width:16;pointer-events:stroke;cursor:pointer}
+.ln{stroke:var(--ink);stroke-width:2;fill:none}
+.ln.on{stroke:var(--ac);stroke-width:3.5}
+.lb{fill:var(--ink);font:600 13px system-ui,sans-serif;paint-order:stroke;stroke:var(--card);stroke-width:5px}
+.q{font-weight:400}
+.box{position:absolute;z-index:2;min-width:90px;background:var(--bg);border:2px solid var(--ink);border-radius:6px;cursor:grab;touch-action:none;user-select:none;text-align:center}
+.box.sel{outline:3px solid var(--ac);outline-offset:2px}
+.box.src{outline:3px dashed var(--ac);outline-offset:2px}
+.box .e{padding:6px 12px;white-space:pre-wrap;outline:0;min-height:1.7em}
+.box .e[contenteditable=true]{user-select:text;cursor:text;background:var(--card)}
+.inicio,.fim{border-radius:999px}
+.proc{border-radius:4px}
+.decisao,.io{border:0;background:none;border-radius:0}
+.decisao::before,.decisao::after,.io::before,.io::after{content:"";position:absolute;z-index:-1}
+.decisao::before{inset:0;background:var(--ink);clip-path:polygon(50% 0,100% 50%,50% 100%,0 50%)}
+.decisao::after{inset:3px 6px;background:var(--bg);clip-path:polygon(50% 0,100% 50%,50% 100%,0 50%)}
+.io::before{inset:0;background:var(--ink);clip-path:polygon(10% 0,100% 0,90% 100%,0 100%)}
+.io::after{inset:2px 4px;background:var(--bg);clip-path:polygon(10% 0,100% 0,90% 100%,0 100%)}
+.decisao{min-width:180px}
+.decisao .e{padding:28px 36px}
+.io .e{padding:8px 28px}
+.box .e{position:relative}
+#guia ul,#guia ol{margin:4px 0;padding-left:20px}
+#guia .g{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+@media (max-width:700px){#guia .g{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<header>
+<h1>Editor de fluxogramas</h1>
+<p class="mut" style="margin:2px 0 0">Arraste as caixas. Dois cliques numa forma para escrever nela. Clique numa seta para escrever nela.</p>
+</header>
+<main>
+<div class="card bar" role="toolbar" aria-label="Ferramentas">
+<b>Adicionar:</b>
+<button class="sm" data-add="inicio">Início</button>
+<button class="sm" data-add="proc">Processo</button>
+<button class="sm" data-add="decisao">Decisão</button>
+<button class="sm" data-add="io">Entrada/Saída</button>
+<button class="sm" data-add="fim">Fim</button>
+<button class="sm" id="lig">Ligar caixas</button>
+<select id="ex" aria-label="Carregar exemplo"><option value="">Carregar exemplo…</option><option value="atender">Exemplo: Atender novo cliente</option><option value="entrega">Exemplo: Entrega de fotos</option></select>
+<button class="sm" id="limpar">Limpar tudo</button>
+<button class="sm" id="desf">Desfazer limpar/exemplo</button>
+</div>
+<div class="card"><div id="aviso" class="mut" style="margin-bottom:6px"></div><div id="painel"></div></div>
+<div id="wrap"><div id="cv"><svg id="sv" aria-hidden="true"></svg></div></div>
+<div class="card" id="guia" style="margin-top:12px"></div>
+</main>
+<script>
+const $=s=>document.querySelector(s);
+const esc=t=>String(t).replace(/[&<>]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;"}[c]));
+const KIND={inicio:["Início",""],fim:["Fim",""],proc:["Fazer algo",""],decisao:["Pergunta?",""],io:["Informação",""]};
+const G={
+atender:{t:"Atender um novo cliente",o:"Exemplo de fluxograma com uma decisão (Sim ou Não).",r:["Todo fluxograma começa em um Início e termina em um Fim.","Processo (retângulo) é uma ação: Enviar orçamento.","Decisão (losango) é uma pergunta de Sim ou Não e tem duas setas saindo, cada uma com seu texto.","Entrada/Saída (paralelogramo) é quando algo entra ou sai: o cliente pede, o sistema mostra."],c:["Adicione um Início.","Adicione as formas na ordem em que as coisas acontecem.","Clique em Ligar caixas e ligue uma forma à seguinte.","Clique na seta que sai da Decisão e escreva Sim ou Não."],
+ ex:{b:[["inicio",262,20],["io",215,100,"Cliente pede orçamento"],["proc",235,190,"Enviar orçamento"],["decisao",225,270,"Cliente aceitou?"],["proc",235,420,"Agendar sessão"],["proc",205,510,"Cadastrar cliente e serviço"],["fim",268,600],["fim",560,310]],a:[[0,1],[1,2],[2,3],[3,4,"Sim"],[3,7,"Não"],[4,5],[5,6]]}},
+entrega:{t:"Entrega de fotos",o:"Exemplo de fluxograma com um laço: o processo volta até o cliente aprovar.",r:["Uma seta que volta para uma forma anterior cria um laço.","Dê um texto para cada saída da Decisão.","Cada forma tem uma seta chegando e pelo menos uma saindo, menos o Início e o Fim."],c:["Monte a sequência principal até a Decisão.","Ligue o Não a uma forma de ajuste.","Ligue o ajuste de volta à forma anterior para fechar o laço."],
+ ex:{b:[["inicio",262,20],["proc",235,100,"Fazer a sessão"],["proc",245,190,"Editar fotos"],["proc",210,280,"Enviar prévia ao cliente"],["decisao",225,370,"Cliente aprovou?"],["proc",560,400,"Fazer ajustes"],["proc",215,530,"Entregar fotos finais"],["fim",268,620]],a:[[0,1],[1,2],[2,3],[3,4],[4,6,"Sim"],[4,5,"Não"],[5,3],[6,7]]}}
+};
+let DB=null,dirty=new Map(),ver=0,D={boxes:[],arrows:[]},sel=null,conn=null,mode=false,prev=null,drag=null;
+const els={},uid=()=>Math.random().toString(36).slice(2,9);
+function save(){if(DB)return;try{localStorage.setItem("fluxo-editor",JSON.stringify(D))}catch(e){}}
+function aviso(t){$("#aviso").textContent=t||(DB?"Modo compartilhado: o que você e seu amigo fizerem aparece para os dois. Dica: use Ligar caixas para criar uma seta.":"Modo individual: seu trabalho fica só neste navegador. Dica: use Ligar caixas para criar uma seta entre duas caixas.")}
+
+function buildBox(b){
+ const d=document.createElement("div");d.className="box "+b.kind;
+ d.innerHTML='<div class="e t"></div>';
+ const t=d.querySelector(".t"),bo=d.querySelector(".b");
+ if(t)t.textContent=b.t;if(bo)bo.textContent=b.b;
+ d.style.left=b.x+"px";d.style.top=b.y+"px";
+ $("#cv").appendChild(d);els[b.id]=d;
+ d.addEventListener("pointerdown",e=>{
+  if(e.target.isContentEditable)return;
+  if(mode){connectTo(b);return}
+  select(b.id,"b");
+  drag={id:b.id,sx:e.clientX,sy:e.clientY,bx:b.x,by:b.y};d.setPointerCapture(e.pointerId)});
+ d.addEventListener("pointermove",e=>{
+  if(!drag||drag.id!==b.id)return;
+  b.x=Math.max(0,drag.bx+e.clientX-drag.sx);b.y=Math.max(0,drag.by+e.clientY-drag.sy);
+  d.style.left=b.x+"px";d.style.top=b.y+"px";touch("boxes",b.id);draw()});
+ d.addEventListener("pointerup",()=>{if(drag){drag=null;save()}});
+ d.addEventListener("dblclick",e=>{if(mode)return;
+  d.querySelectorAll(".e").forEach(x=>x.contentEditable="true");
+  const f=e.target.closest(".e")||d.querySelector(".e");if(f)f.focus()});
+ d.addEventListener("input",()=>{if(t)b.t=t.innerText;if(bo)b.b=bo.innerText;save();touch("boxes",b.id);draw()});
+ d.addEventListener("focusout",e=>{if(!d.contains(e.relatedTarget))d.querySelectorAll(".e").forEach(x=>x.removeAttribute("contenteditable"))});
+}
+function buildAll(){
+ document.querySelectorAll(".box").forEach(x=>x.remove());
+ for(const k in els)delete els[k];
+ D.boxes.forEach(buildBox);select(null);
+}
+const ctr=b=>{const e=els[b.id];return{k:b.kind,x:b.x+e.offsetWidth/2,y:b.y+e.offsetHeight/2,w:e.offsetWidth/2,h:e.offsetHeight/2}};
+function edge(c,tx,ty){const dx=tx-c.x,dy=ty-c.y;if(!dx&&!dy)return c;
+ const s=c.k==="decisao"?1/(Math.abs(dx)/c.w+Math.abs(dy)/c.h):Math.min(c.w/(Math.abs(dx)||1e-9),c.h/(Math.abs(dy)||1e-9));return{x:c.x+dx*s,y:c.y+dy*s}}
+function draw(){
+ let h='<defs><marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="9" markerHeight="9" orient="auto"><path d="M0 0L10 5L0 10z" style="fill:var(--ink)"/></marker></defs>';
+ D.arrows.forEach(a=>{
+  const A=D.boxes.find(x=>x.id===a.a),B=D.boxes.find(x=>x.id===a.b);
+  if(!A||!B||!els[A.id]||!els[B.id])return;
+  const ca=ctr(A),cb=ctr(B);let p1=edge(ca,cb.x,cb.y),p2=edge(cb,ca.x,ca.y);
+  const L=Math.hypot(p2.x-p1.x,p2.y-p1.y)||1,ux=(p2.x-p1.x)/L,uy=(p2.y-p1.y)/L,nx=-uy,ny=ux;
+  const o=D.arrows.some(q=>q.a===a.b&&q.b===a.a)?10:0;
+  p1={x:p1.x+nx*o,y:p1.y+ny*o};p2={x:p2.x+nx*o,y:p2.y+ny*o};
+  const on=sel&&sel.id===a.id,c=`x1="${p1.x}" y1="${p1.y}" x2="${p2.x}" y2="${p2.y}"`;
+  h+=`<g data-a="${a.id}"><line class="hit" ${c}/><line class="ln${on?" on":""}" ${a.dash?'stroke-dasharray="7 5"':""} marker-end="url(#ar)" ${c}/>`;
+  if(a.txt)h+=`<text class="lb" text-anchor="middle" x="${(p1.x+p2.x)/2+nx*12}" y="${(p1.y+p2.y)/2+ny*12}">${esc(a.txt)}</text>`;
+  if(a.qa)h+=`<text class="lb q" text-anchor="middle" x="${p1.x+ux*20+nx*14}" y="${p1.y+uy*20+ny*14}">${esc(a.qa)}</text>`;
+  if(a.qb)h+=`<text class="lb q" text-anchor="middle" x="${p2.x-ux*20+nx*14}" y="${p2.y-uy*20+ny*14}">${esc(a.qb)}</text>`;
+  h+="</g>"});
+ $("#sv").innerHTML=h;
+}
+function select(id,type){
+ sel=id?{id,type}:null;
+ for(const k in els)els[k].classList.toggle("sel",!!sel&&sel.type==="b"&&sel.id===k);
+ draw();painel();
+}
+function painel(){
+ const p=$("#painel");
+ if(!sel){p.textContent="Clique numa caixa ou numa seta para selecioná-la.";return}
+ if(sel.type==="b"){p.innerHTML='<span>Caixa selecionada. Arraste para mover, dois cliques para escrever.</span><button class="sm" id="del">Excluir caixa</button>'}
+ else{
+  const a=D.arrows.find(x=>x.id===sel.id);if(!a)return;
+  p.innerHTML='<label>Texto da seta (ex.: Sim ou Não)<input type="text" id="p1"></label><label class="ck"><input type="checkbox" id="p4"> Seta tracejada</label><button class="sm" id="del">Excluir seta</button>';
+  $("#p1").value=a.txt;$("#p4").checked=a.dash;
+  $("#p1").oninput=e=>{a.txt=e.target.value;save();touch("arrows",a.id);draw()};
+  $("#p4").onchange=e=>{a.dash=e.target.checked;save();touch("arrows",a.id);draw()};
+ }
+ $("#del").onclick=removeSel;
+}
+function removeSel(){
+ if(!sel)return;
+ if(sel.type==="b"){D.arrows.filter(a=>a.a===sel.id||a.b===sel.id).forEach(a=>del("arrows",a.id));del("boxes",sel.id);D.boxes=D.boxes.filter(b=>b.id!==sel.id);D.arrows=D.arrows.filter(a=>a.a!==sel.id&&a.b!==sel.id);els[sel.id].remove();delete els[sel.id]}
+ else{del("arrows",sel.id);D.arrows=D.arrows.filter(a=>a.id!==sel.id)}
+ save();select(null);
+}
+function endConn(){mode=false;if(conn&&els[conn])els[conn].classList.remove("src");conn=null;$("#lig").classList.remove("on");$("#wrap").classList.remove("conn");aviso()}
+function connectTo(b){
+ if(!conn){conn=b.id;els[b.id].classList.add("src");aviso("Agora clique na caixa onde a seta termina.")}
+ else if(conn!==b.id){const a={id:uid(),a:conn,b:b.id,txt:"",qa:"",qb:"",dash:false};D.arrows.push(a);touch("arrows",a.id);endConn();save();select(a.id,"a")}
+ else endConn();
+}
+$("#lig").onclick=()=>{if(mode){endConn();return}mode=true;$("#lig").classList.add("on");$("#wrap").classList.add("conn");aviso("Clique na caixa onde a seta começa.")};
+document.querySelectorAll("[data-add]").forEach(btn=>btn.onclick=()=>{
+ const k=btn.dataset.add,w=$("#wrap"),n=D.boxes.length%6;
+ const b={id:uid(),kind:k,x:w.scrollLeft+60+n*26,y:w.scrollTop+40+n*26,t:KIND[k][0],b:KIND[k][1]};
+ D.boxes.push(b);touch("boxes",b.id);buildBox(b);save();select(b.id,"b")});
+function snap(){prev=JSON.stringify(D)}
+function guia(k){const g=G[k];
+ $("#guia").innerHTML=`<b>${g.t}</b>: ${g.o}<div class="g"><div><b>Regras</b><ul>${g.r.map(x=>`<li>${x}</li>`).join("")}</ul></div><div><b>Como montar</b><ol>${g.c.map(x=>`<li>${x}</li>`).join("")}</ol></div></div>`}
+function loadEx(k){
+ snap();endConn();
+ const bs=G[k].ex.b.map(([kind,x,y,t,b])=>({id:uid(),kind,x,y,t:t??KIND[kind][0],b:b??KIND[kind][1]}));
+ D={boxes:bs,arrows:G[k].ex.a.map(([i,j,txt,qa,qb])=>({id:uid(),a:bs[i].id,b:bs[j].id,txt:txt||"",qa:qa||"",qb:qb||"",dash:false}))};
+ syncAll(JSON.parse(prev));buildAll();save();guia(k);
+}
+$("#ex").onchange=e=>{if(e.target.value)loadEx(e.target.value);e.target.value=""};
+$("#limpar").onclick=()=>{snap();endConn();D={boxes:[],arrows:[]};syncAll(JSON.parse(prev));buildAll();save()};
+$("#desf").onclick=()=>{if(!prev)return;const cur=JSON.stringify(D);D=JSON.parse(prev);prev=cur;syncAll(JSON.parse(cur));endConn();buildAll();save()};
+$("#sv").addEventListener("click",e=>{const g=e.target.closest("[data-a]");if(g)select(g.dataset.a,"a")});
+$("#cv").addEventListener("pointerdown",e=>{if(e.target.id==="cv"){if(mode)endConn();select(null)}});
+document.addEventListener("keydown",e=>{
+ const a=document.activeElement;
+ if(e.key==="Delete"&&sel&&!(a&&(a.tagName==="INPUT"||a.isContentEditable)))removeSel()});
+
+const FIELDS=0;
+function clean(kind,r,id){
+ if(kind==="boxes")return{id,kind:KIND[r.kind]?r.kind:Object.keys(KIND)[0],x:+r.x||0,y:+r.y||0,t:String(r.t??""),b:String(r.b??"")};
+ return{id,a:String(r.a??""),b:String(r.b??""),txt:String(r.txt??""),qa:String(r.qa??""),qb:String(r.qb??""),dash:!!r.dash}}
+const same=(x,y)=>Object.keys(y).every(k=>x[k]===y[k]);
+function refresh(b){const d=els[b.id];d.style.left=b.x+"px";d.style.top=b.y+"px";
+ const t=d.querySelector(".t"),bo=d.querySelector(".b");
+ if(t&&t.textContent!==b.t)t.textContent=b.t;if(bo&&bo.textContent!==b.b)bo.textContent=b.b}
+function remote(kind,snap){
+ const list=kind==="boxes"?D.boxes:D.arrows,seen=new Set();
+ snap.docs.forEach(doc=>{const r=doc.data();if(!r)return;seen.add(doc.id);
+  if(dirty.has(kind+"/"+doc.id))return;
+  const n=clean(kind,r,doc.id),l=list.find(x=>x.id===doc.id);
+  if(!l){list.push(n);if(kind==="boxes")buildBox(n)}
+  else if(!same(l,n)){
+   if(kind==="boxes"&&((drag&&drag.id===l.id)||els[l.id].contains(document.activeElement)))return;
+   Object.assign(l,n);if(kind==="boxes")refresh(l)}});
+ for(let i=list.length-1;i>=0;i--){const l=list[i];
+  if(!seen.has(l.id)&&!dirty.has(kind+"/"+l.id)){list.splice(i,1);
+   if(kind==="boxes"){if(els[l.id])els[l.id].remove();delete els[l.id]}
+   if(sel&&sel.id===l.id){sel=null;painel()}}}
+ draw()}
+let flushing=false,timer=null;
+function touch(kind,id){if(!DB)return;dirty.set(kind+"/"+id,{v:++ver,kind,id,del:false});sched()}
+function del(kind,id){if(!DB)return;dirty.set(kind+"/"+id,{v:++ver,kind,id,del:true});sched()}
+function sched(){if(timer||flushing)return;timer=setTimeout(flush,120)}
+async function flush(){
+ timer=null;flushing=true;let failed=false;
+ for(const [k,d] of [...dirty]){
+  try{
+   const ref=DB.collection(d.kind).doc(d.id);
+   const it=(d.kind==="boxes"?D.boxes:D.arrows).find(x=>x.id===d.id);
+   if(d.del||!it)await ref.delete();else await ref.set({...it});
+   if(dirty.get(k)===d)dirty.delete(k);
+  }catch(e){failed=true;aviso("Não foi possível salvar uma mudança agora. Vou tentar de novo.")}
+ }
+ flushing=false;
+ if(dirty.size)timer=setTimeout(flush,failed?2000:120);else if(!failed)aviso();
+}
+function syncAll(old){
+ if(!DB)return;
+ D.boxes.forEach(b=>touch("boxes",b.id));D.arrows.forEach(a=>touch("arrows",a.id));
+ (old.boxes||[]).forEach(b=>{if(!D.boxes.some(x=>x.id===b.id))del("boxes",b.id)});
+ (old.arrows||[]).forEach(a=>{if(!D.arrows.some(x=>x.id===a.id))del("arrows",a.id)})}
+function startSync(){
+ const tm=setTimeout(()=>aviso("Ainda sem conexão com o diagrama compartilhado. Suas mudanças podem não chegar ao seu amigo."),10000);
+ const err=e=>aviso("Erro de conexão: "+((e&&(e.message||e.code))||"tente recarregar a página"));
+ DB.collection("boxes").onSnapshot(s=>{clearTimeout(tm);remote("boxes",s);aviso()},err);
+ DB.collection("arrows").onSnapshot(s=>remote("arrows",s),err);
+}
+function localInit(){let saved=null;try{saved=JSON.parse(localStorage.getItem("fluxo-editor"))}catch(e){}
+ if(saved&&saved.boxes&&saved.boxes.length){D=saved;buildAll();guia("atender")}else loadEx("atender");aviso()}
+guia("atender");aviso("Conectando ao diagrama compartilhado…");
+(async()=>{let d=null;try{d=await claude.use("db")}catch(e){}
+ if(d){DB=d;startSync()}else localInit()})();
+</script>
+</body>
+</html>
